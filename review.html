@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Ads for your approval</title>
+<style>
+:root{color-scheme:light;--ink:#14212b;--mut:#5b6670;--line:#e3e6e8;--ok:#0f7a3a;--chg:#b45309;--bg:#f6f7f8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line);padding:20px 16px}
+header h1{margin:0;font-size:24px;line-height:1.2}
+header p{margin:6px 0 0;color:var(--mut);font-size:15px}
+main{max-width:560px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}
+.card h2{margin:0 0 10px;font-size:20px}
+.draft{display:inline-block;font-size:13px;background:#fff4e6;color:#7a3e00;border-radius:6px;padding:2px 8px;margin-bottom:10px}
+video{width:100%;max-height:70vh;background:#000;border-radius:10px;display:block}
+.imgs{display:flex;gap:8px;margin-top:10px;overflow-x:auto}
+.imgs img{height:120px;border-radius:8px;border:1px solid var(--line)}
+label{display:block;font-size:15px;color:var(--mut);margin:14px 0 6px}
+textarea{width:100%;min-height:72px;font:16px/1.4 inherit;padding:10px;border:1px solid #c9ced2;border-radius:10px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+button{min-height:52px;font:600 17px inherit;border-radius:12px;border:2px solid transparent;cursor:pointer}
+button:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+button:disabled{opacity:.6}
+.approve{background:var(--ok);color:#fff}
+.changes{background:#fff;color:var(--chg);border-color:var(--chg)}
+.status{margin-top:10px;font-size:15px;min-height:1.5em}
+.status.ok{color:var(--ok)}.status.chg{color:var(--chg)}.status.err{color:#b91c1c}
+.msg{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;font-size:18px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="client">Ads for your approval</h1>
+  <p id="sub">Loading…</p>
+</header>
+<main id="main"></main>
+<script>
+{
+  const URL_ = "https://vdontvqdyrrrlusthyak.supabase.co", KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkb250dnFkeXJycmx1c3RoeWFrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MTk0NjcsImV4cCI6MjExMjM5NTQ2N30.d9MIZ15Z7H9zHAYEc5uIPOIy2pXuyvepHYH38NVl79U";
+  const token = decodeURIComponent(location.hash.slice(1));
+  const main = document.getElementById("main");
+  const NICE = {approve: "Approved", changes: "Changes needed"};
+
+  function el(tag, attrs, text) {
+    const e = document.createElement(tag);
+    for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function when(ts) {
+    return new Date(ts).toLocaleString(undefined, {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+  }
+  function showMessage(text) {
+    document.getElementById("sub").textContent = "";
+    main.replaceChildren(el("div", {class: "msg", role: "alert"}, text));
+  }
+  async function rpc(name, args) {
+    let r;
+    try {
+      r = await fetch(URL_ + "/rest/v1/rpc/" + name, {
+        method: "POST",
+        headers: {"apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json"},
+        body: JSON.stringify(args)
+      });
+    } catch (e) {
+      throw new Error("No internet. Please try again.");
+    }
+    let body = null;
+    try { body = await r.json(); } catch (e) {}
+    if (!r.ok) {
+      const m = body && body.message;
+      throw new Error(m && /expired|not valid|Unknown ad|Choose approve|too long/.test(m) ? m : "Something went wrong. Please try again.");
+    }
+    return body;
+  }
+  function setStatus(node, latest) {
+    node.className = "status" + (latest ? (latest.decision === "approve" ? " ok" : " chg") : "");
+    node.textContent = latest ? "Recorded: " + NICE[latest.decision] + ", " + when(latest.decided_at)
+                                + (latest.comment ? " (" + latest.comment + ")" : "")
+                              : "No answer yet.";
+  }
+  function card(item) {
+    const c = el("section", {class: "card", "aria-labelledby": "h-" + item.ad_id});
+    c.append(el("h2", {id: "h-" + item.ad_id}, item.title));
+    c.append(el("span", {class: "draft"}, "Draft: not live"));
+    const v = el("video", {controls: "", playsinline: "", preload: "metadata"});
+    v.src = item.video_url;
+    c.append(v);
+    if (item.image_urls && item.image_urls.length) {
+      const imgs = el("div", {class: "imgs"});
+      for (const u of item.image_urls) { const i = el("img", {alt: item.title + " image", loading: "lazy"}); i.src = u; imgs.append(i); }
+      c.append(imgs);
+    }
+    const tid = "c-" + item.ad_id;
+    c.append(el("label", {for: tid}, "Comment (optional)"));
+    const ta = el("textarea", {id: tid, maxlength: "1000", placeholder: "What should change?"});
+    c.append(ta);
+    const btns = el("div", {class: "btns"});
+    const ok = el("button", {type: "button", class: "approve"}, "Approve");
+    const ch = el("button", {type: "button", class: "changes"}, "Changes needed");
+    btns.append(ok, ch);
+    c.append(btns);
+    const st = el("p", {class: "status", "aria-live": "polite"});
+    c.append(st);
+    setStatus(st, item.latest);
+    async function decide(decision) {
+      ok.disabled = ch.disabled = true;
+      st.className = "status";
+      st.textContent = "Saving…";
+      try {
+        const d = await rpc("adreview_decide", {p_token: token, p_ad_id: item.ad_id, p_decision: decision,
+                                                p_comment: ta.value.trim(), p_user_agent: navigator.userAgent});
+        setStatus(st, {decision: d.decision, decided_at: d.decided_at, comment: ta.value.trim()});
+      } catch (e) {
+        st.className = "status err";
+        st.textContent = e.message;
+      } finally {
+        ok.disabled = ch.disabled = false;
+      }
+    }
+    ok.addEventListener("click", () => decide("approve"));
+    ch.addEventListener("click", () => decide("changes"));
+    return c;
+  }
+  async function start() {
+    if (!token) { showMessage("This link has expired or is not valid."); return; }
+    try {
+      const r = await rpc("adreview_get", {p_token: token});
+      document.getElementById("client").textContent = r.client;
+      document.getElementById("sub").textContent = "Draft ads for your approval. Nothing goes live until you approve. Link works until "
+        + when(r.expires_at) + ".";
+      main.replaceChildren(...r.items.map(card));
+    } catch (e) {
+      showMessage(e.message);
+    }
+  }
+  start();
+}
+</script>
+</body>
+</html>
