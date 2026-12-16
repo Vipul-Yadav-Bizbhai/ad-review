@@ -42,7 +42,9 @@ button:disabled{opacity:.6}
 <script>
 {
   const URL_ = "https://vdontvqdyrrrlusthyak.supabase.co", KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkb250dnFkeXJycmx1c3RoeWFrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MTk0NjcsImV4cCI6MjExMjM5NTQ2N30.d9MIZ15Z7H9zHAYEc5uIPOIy2pXuyvepHYH38NVl79U";
-  const token = decodeURIComponent(location.hash.slice(1));
+  let token = "";
+  try { token = decodeURIComponent(location.hash.slice(1)); } catch (e) { token = ""; }
+  window.addEventListener("hashchange", () => location.reload());
   const main = document.getElementById("main");
   const NICE = {approve: "Approved", changes: "Changes needed"};
 
